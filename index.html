@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>겨울철 자율주행 전기차 전력·AI 인식 시뮬레이션</title>
+<meta name="claude:search" content="겨울철 자율주행 전기차의 카메라 프레임률(60fps/30fps), 온도, 속도에 따른 소비전력과 인지 공백 거리를 보여주는 밝은 대시보드 시뮬레이션입니다. 도로 애니메이션과 레이더 센서 퓨전 표시, 탐구 보고서용 실험 가이드와 기록표가 있습니다.">
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#111827;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:18px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:#4b5563;margin:0 0 14px;font-size:14px}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
+.cg{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px}
+.cg b{display:block;font-size:13px;color:#374151;margin-bottom:6px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 6px;border:2px solid #d1d5db;background:#fff;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;color:#374151;font-family:inherit}
+.seg button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card h2{font-size:17px;margin:0 0 10px}
+.big{display:flex;gap:10px;margin-bottom:12px}
+.kpi{flex:1;background:#eff6ff;border-radius:10px;padding:10px;text-align:center}
+.kpi .v{font-size:30px;font-weight:800;color:#1d4ed8;line-height:1.1}
+.kpi .l{font-size:12px;color:#4b5563}
+.kpi.g{background:#ecfdf5}.kpi.g .v{color:#047857}
+.bar{margin:8px 0}
+.bar .t{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+.bar .r{height:22px;background:#f1f5f9;border-radius:6px;overflow:hidden}
+.bar .f{height:100%;transition:width .4s;border-radius:6px}
+.hd{font-size:13px;color:#6b7280;margin:12px 0 2px;font-weight:700}
+.gaprow{display:flex;gap:8px;margin-top:10px}
+.gaprow .kpi{background:#fff7ed}.gaprow .kpi .v{color:#c2410c;font-size:24px}
+canvas{width:100%;border-radius:10px;border:1px solid #e5e7eb;display:block;background:#e2e8f0}
+.warn{margin-top:10px;padding:12px;border-radius:10px;font-size:18px;font-weight:800;text-align:center}
+.warn.ok{background:#ecfdf5;color:#047857}.warn.bad{background:#fef2f2;color:#b91c1c;border:2px solid #ef4444;animation:bl 1s infinite}
+@keyframes bl{50%{background:#fee2e2}}
+.light{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:#f3f4f6;margin-bottom:10px}
+.dot{width:34px;height:34px;border-radius:50%;background:#9ca3af;flex:none}
+.light.on{background:#ecfdf5}.light.on .dot{background:#10b981;animation:pl 1.2s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}100%{box-shadow:0 0 0 16px rgba(16,185,129,0)}}
+.light strong{font-size:18px;display:block}
+.light span{font-size:13px;color:#4b5563}
+.note{font-size:13px;color:#374151}
+.guide{margin-top:14px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 12px}
+.steps li{counter-increment:s;position:relative;padding:8px 8px 8px 40px;font-size:14px;border-bottom:1px dashed #e5e7eb}
+.steps li::before{content:counter(s);position:absolute;left:6px;top:8px;width:26px;height:26px;border-radius:50%;background:#2563eb;color:#fff;text-align:center;font-weight:800;line-height:26px;font-size:13px}
+.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+.box code{background:#e0e7ff;padding:1px 5px;border-radius:4px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:620px}
+th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:center}
+th{background:#f1f5f9}
+tr.cur td{background:#fef9c3;font-weight:800}
+.sent{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>❄️ 겨울철 자율주행 전기차 전력 관리 &amp; AI 사물 인식</h1>
+<p class="sub">버튼 3개로 조건을 바꾸고, 결과를 관찰해 보세요. (맨 아래에 탐구 자료 도출 가이드가 있습니다)</p>
+
+<div class="ctrl">
+<div class="cg"><b>① 온도 조건</b><div class="seg" id="gT"><button data-v="22" class="on">상온 22°C</button><button data-v="0">저온 0°C</button></div></div>
+<div class="cg"><b>② 카메라 프레임률 (AI 연산 부하)</b><div class="seg" id="gF"><button data-v="60" class="on">60fps (고연산)</button><button data-v="30">30fps (저연산)</button></div></div>
+<div class="cg"><b>③ 주행 속도</b><div class="seg" id="gS"><button data-v="15" class="on">도심 정체 15km/h</button><button data-v="100">고속도로 100km/h</button></div></div>
+</div>
+
+<div class="grid">
+<div class="card">
+<h2>① 전력 효율 및 주행거리 분석</h2>
+<div class="big">
+<div class="kpi"><div class="v" id="pW">600</div><div class="l">자율주행 시스템 소비전력 (W)</div></div>
+<div class="kpi"><div class="v" id="eK">1.20</div><div class="l">2시간 주행 소모 전력량 (kWh)</div></div>
+</div>
+<div class="big">
+<div class="kpi g"><div class="v" id="sv">0%</div><div class="l">60fps 대비 절약 배터리 비율</div></div>
+<div class="kpi g"><div class="v" id="xr">0.0</div><div class="l">추가 확보 주행거리 (km)</div></div>
+</div>
+<div class="hd">2시간 소모 전력량 비교 (kWh)</div>
+<div class="bar"><div class="t"><span>60fps</span><span id="e60">-</span></div><div class="r"><div class="f" id="b60" style="background:#ef4444"></div></div></div>
+<div class="bar"><div class="t"><span>30fps</span><span id="e30">-</span></div><div class="r"><div class="f" id="b30" style="background:#10b981"></div></div></div>
+<div class="hd">AI 시스템이 쓰는 전력을 주행거리로 환산 (km)</div>
+<div class="bar"><div class="t"><span>60fps</span><span id="k60">-</span></div><div class="r"><div class="f" id="c60" style="background:#f97316"></div></div></div>
+<div class="bar"><div class="t"><span>30fps</span><span id="k30">-</span></div><div class="r"><div class="f" id="c30" style="background:#14b8a6"></div></div></div>
+<p class="note" id="eff"></p>
+</div>
+
+<div class="card">
+<h2>② AI 사물 인식 &amp; 인지 공백</h2>
+<canvas id="cv" width="520" height="340"></canvas>
+<div class="gaprow">
+<div class="kpi"><div class="v" id="dt">0.017초</div><div class="l">프레임 간 촬영 간격</div></div>
+<div class="kpi"><div class="v" id="gp">0.07 m</div><div class="l">인지 공백 거리 (속력×시간)</div></div>
+</div>
+<p class="note" id="fx"></p>
+<div class="warn ok" id="wn">✅ AI 객체 추적 안정</div>
+</div>
+
+<div class="card">
+<h2>③ 한계 보완: 센서 퓨전</h2>
+<div class="light" id="rd"><div class="dot"></div><div><strong id="rt">레이더 대기</strong><span id="rs">카메라 60fps 단독 인식 중</span></div></div>
+<div class="light on" style="background:#eff6ff"><div class="dot" style="background:#3b82f6;animation:none"></div><div><strong>카메라 (AI 영상 인식)</strong><span id="cs">초당 60장 촬영</span></div></div>
+<p class="note">카메라는 프레임 사이에 장면을 보지 못합니다. 30fps 절전 모드에서는 저전력 레이더가 거리·속도를 계속 측정해 그 빈틈을 메웁니다. 카메라는 '무엇인지', 레이더는 '얼마나 가깝고 빠른지'를 맡는 역할 분담입니다.</p>
+</div>
+</div>
+
+<div class="card guide">
+<h2>④ 탐구 자료 도출 가이드</h2>
+<ol class="steps">
+<li><b>변인 통제:</b> 버튼 3개 중 <u>한 번에 하나만</u> 바꾸고 나머지는 그대로 둡니다. (예: 온도와 속도는 고정하고 fps만 60→30)</li>
+<li><b>값 기록:</b> 조건을 바꿀 때마다 ①의 소비전력·소모량·추가 주행거리와 ②의 인지 공백 거리를 아래 표에 적습니다. (표는 자동으로 채워지고 현재 조건이 노란색으로 표시됩니다)</li>
+<li><b>계산 검증:</b> 공식으로 직접 계산해 화면 값과 같은지 확인합니다. 손계산이 들어가야 탐구의 신뢰도가 올라갑니다.</li>
+<li><b>그래프 비교:</b> 표의 값으로 '조건별 소모 전력량'과 '조건별 인지 공백 거리' 그래프를 직접 그립니다. 캡처한 화면과 함께 붙이면 좋습니다.</li>
+<li><b>결론 쓰기:</b> 절전(30fps)의 이득(전력·주행거리)과 비용(인지 공백, 안전)을 함께 비교하고, 레이더 같은 보완책이 필요한 이유를 씁니다.</li>
+</ol>
+<div class="box"><b>사용한 공식</b><br>
+소비전력 <code>P = 기준 600W × 온도 보정(저온 ×1.10)</code>, 30fps는 <code>×0.67</code> (프레임을 50% 줄여도 기본 회로 대기전력 때문에 약 33%만 감소)<br>
+소모 전력량 <code>E(kWh) = P(W) × 2h ÷ 1000</code><br>
+추가 주행거리 <code>= (E₆₀ − E₃₀) × 전비</code> (상온 6.0km/kWh, 저온 4.5km/kWh)<br>
+인지 공백 거리 <code>= 속력(m/s) × 프레임 간격(초)</code>, 속력(m/s) = km/h ÷ 3.6, 간격 = 1 ÷ fps</div>
+<div class="box"><b>가정값 (보고서에 꼭 명시하세요)</b> 기준 소비전력 600W, 저온 보정 +10%, 상온 전비 6.0km/kWh는 탐구용 가정값이며 실제 차량마다 다릅니다. 레이더 자체 소비전력은 계산에서 생략했습니다. 영상의 잔상과 박스 지연은 이해를 돕기 위해 과장한 표현입니다.</div>
+
+<div class="hd">8가지 조건 자동 기록표</div>
+<div class="tw"><table><thead><tr><th>온도</th><th>fps</th><th>속도</th><th>소비전력(W)</th><th>2시간 소모(kWh)</th><th>60fps 대비 추가 주행(km)</th><th>인지 공백(m)</th></tr></thead><tbody id="tb"></tbody></table></div>
+
+<div class="hd">현재 조건 결과 문장 (보고서에 활용)</div>
+<div class="sent" id="sn"></div>
+
+<div class="hd">분석 질문 예시</div>
+<div class="note">
+· 저온에서 30fps로 전환하면 추가 주행거리가 상온보다 얼마나 달라지는가? 그 이유는?<br>
+· 같은 fps라면 속도가 약 6.7배(15→100km/h)일 때 인지 공백 거리도 같은 배수로 늘어나는가?<br>
+· 전력은 33% 줄었는데 인지 공백은 2배가 된다. 이 거래는 언제 합리적인가? (도심 정체 vs 고속도로)<br>
+· 30fps 절전 모드에 레이더를 함께 쓰면 안전과 효율을 모두 잡을 수 있을까? 더 필요한 조건은?
+</div>
+</div>
+</div>
+
+<script>
+var S={T:22,F:60,V:15};
+var $=function(i){return document.getElementById(i)};
+function calc(T,F,V){
+  var cold=T===0;
+  var p60=600*(cold?1.10:1), p=F===60?p60:p60*0.67;
+  var eff=cold?4.5:6.0;
+  var e=p*2/1000, e60=p60*2/1000, e30=p60*0.67*2/1000;
+  var dt=1/F, gap=V/3.6*dt;
+  return {p:p,e:e,e60:e60,e30:e30,eff:eff,extra:(e60-e30)*eff,dt:dt,gap:gap,sv:(1-0.67)*100};
+}
+function group(id,key){
+  var bs=$(id).querySelectorAll('button');
+  bs.forEach(function(b){b.onclick=function(){
+    bs.forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+    S[key]=+b.dataset.v;render();
+  }});
+}
+group('gT','T');group('gF','F');group('gS','V');
+
+function render(){
+  var r=calc(S.T,S.F,S.V);
+  $('pW').textContent=Math.round(r.p);
+  $('eK').textContent=r.e.toFixed(2);
+  var is30=S.F===30;
+  $('sv').textContent=is30?'약 33%':'0%';
+  $('xr').textContent=is30?r.extra.toFixed(1):'0.0';
+  $('e60').textContent=r.e60.toFixed(2)+' kWh';
+  $('e30').textContent=r.e30.toFixed(2)+' kWh';
+  $('b60').style.width='100%';$('b30').style.width=(r.e30/r.e60*100)+'%';
+  var k60=r.e60*r.eff,k30=r.e30*r.eff;
+  $('k60').textContent=k60.toFixed(1)+' km';$('k30').textContent=k30.toFixed(1)+' km';
+  $('c60').style.width='100%';$('c30').style.width=(k30/k60*100)+'%';
+  $('eff').textContent='적용 전비 '+r.eff.toFixed(1)+'km/kWh'+(S.T===0?' (저온: 내부 저항 증가로 소비전력 +10%)':' (상온)')+' · 30fps 전환 시 2시간 동안 '+(r.e60-r.e30).toFixed(2)+'kWh 절약';
+  $('dt').textContent=r.dt.toFixed(3)+'초';
+  var g=r.gap;
+  $('gp').textContent=(g<0.1?g.toFixed(3):g.toFixed(2))+' m';
+  $('fx').textContent=S.V+'km/h = '+(S.V/3.6).toFixed(2)+'m/s × '+r.dt.toFixed(3)+'초 = '+g.toFixed(3)+'m (프레임 사이에 앞을 못 보고 이동)';
+  var risk=is30&&S.V===100;
+  var w=$('wn');
+  w.className='warn '+(risk?'bad':'ok');
+  w.textContent=risk?'⚠️ AI 객체 추적 지연 위험! (30fps + 100km/h)':'✅ AI 객체 추적 안정';
+  $('rd').className='light'+(is30?' on':'');
+  $('rt').textContent=is30?'레이더 작동 중':'레이더 대기';
+  $('rs').textContent=is30?'인지 공백을 거리·속도 측정으로 보완 중':'카메라 60fps 단독 인식 중';
+  $('cs').textContent='초당 '+S.F+'장 촬영 (간격 '+r.dt.toFixed(3)+'초)';
+  $('sn').textContent=''+(S.T===0?'저온 0°C':'상온 22°C')+', '+S.F+'fps, '+S.V+'km/h 조건에서 자율주행 시스템 소비전력은 '+Math.round(r.p)+'W, 2시간 주행 시 소모 전력량은 '+r.e.toFixed(2)+'kWh였다. 인지 공백 거리는 '+g.toFixed(3)+'m로 계산되었다.'+(is30?' 60fps 대비 약 33%의 전력을 줄여 주행거리를 약 '+r.extra.toFixed(1)+'km 더 확보할 수 있었다.':' 이 조건은 비교의 기준(60fps)이다.')+(risk?' 다만 고속에서 인지 공백이 커져 레이더 같은 보완 센서가 필요하다.':'');
+  buildTable();
+}
+function buildTable(){
+  var h='';
+  [22,0].forEach(function(T){[60,30].forEach(function(F){[15,100].forEach(function(V){
+    var r=calc(T,F,V);
+    var cur=(T===S.T&&F===S.F&&V===S.V);
+    h+='<tr'+(cur?' class="cur"':'')+'><td>'+(T?'상온 22°C':'저온 0°C')+'</td><td>'+F+'</td><td>'+V+'km/h</td><td>'+Math.round(r.p)+'</td><td>'+r.e.toFixed(2)+'</td><td>'+(F===30?r.extra.toFixed(2):'0 (기준)')+'</td><td>'+r.gap.toFixed(3)+'</td></tr>';
+  })})});
+  $('tb').innerHTML=h;
+}
+
+// --- 2D road animation ---
+var cv=$('cv'),cx=cv.getContext('2d'),W=cv.width,H=cv.height;
+var PX=10, K=3; // px per meter, visual exaggeration
+var objs=[{t:'ped',y:40,ph:0},{t:'car',y:-130,ph:0},{t:'ped',y:-260,ph:2}];
+var off=0,last=performance.now(),T0=last;
+var roadL=110,roadR=410;
+function objPos(o,yy,tm){
+  var x=o.t==='car'?roadL+215:(roadL+150+Math.sin(tm*1.3+o.ph)*90);
+  return {x:x,y:yy};
+}
+function drawObj(o,p,a){
+  cx.globalAlpha=a;
+  if(o.t==='car'){cx.fillStyle='#dc2626';cx.fillRect(p.x-22,p.y-34,44,68);cx.fillStyle='#fecaca';cx.fillRect(p.x-16,p.y-24,32,16)}
+  else{cx.fillStyle='#7c3aed';cx.beginPath();cx.arc(p.x,p.y-14,7,0,7);cx.fill();cx.fillRect(p.x-6,p.y-7,12,24)}
+  cx.globalAlpha=1;
+}
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var tm=(now-T0)/1000;
+  var v=S.V/3.6*PX;
+  off=(off+v*dt)%60;
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle='#e2e8f0';cx.fillRect(0,0,W,H);
+  cx.fillStyle='#94a3b8';cx.fillRect(roadL,0,roadR-roadL,H);
+  cx.fillStyle='#fff';cx.fillRect(roadL,0,4,H);cx.fillRect(roadR-4,0,4,H);
+  for(var y=-60+off;y<H;y+=60)cx.fillRect(W/2-3,y,6,30);
+  var interval=1/S.F, risk=(S.F===30&&S.V===100);
+  var lagPx=0;
+  objs.forEach(function(o){
+    o.y+=v*dt;
+    if(o.y>H+60){o.y=-60-Math.random()*60;o.ph=Math.random()*6;o.t=Math.random()<.4?'car':'ped'}
+    var tl=Math.floor(tm/interval)*interval, delay=tm-tl;
+    var lag=v*delay*K; if(lag>lagPx)lagPx=lag;
+    var p=objPos(o,o.y,tm);
+    if(risk){for(var i=3;i>=1;i--)drawObj(o,{x:p.x,y:p.y-interval*v*K*i},0.12+0.05*(4-i))}
+    drawObj(o,p,1);
+    // detection box (updated only at camera frame times)
+    var bp=objPos(o,o.y-lag,tl);
+    var w=o.t==='car'?56:34,h=o.t==='car'?80:50, cy=bp.y-(o.t==='car'?0:4);
+    cx.lineWidth=3;
+    cx.strokeStyle=risk?'#f59e0b':'#16a34a';
+    cx.setLineDash(risk?[6,5]:[]);
+    cx.strokeRect(bp.x-w/2,cy-h/2,w,h);cx.setLineDash([]);
+    cx.fillStyle=risk?'#f59e0b':'#16a34a';cx.font='bold 12px sans-serif';
+    cx.fillText((o.t==='car'?'차량':'보행자')+(risk?' ?':' 98%'),bp.x-w/2,cy-h/2-5);
+  });
+  // ego car
+  cx.fillStyle='#2563eb';cx.fillRect(W/2-24,H-80,48,70);cx.fillStyle='#bfdbfe';cx.fillRect(W/2-17,H-72,34,16);
+  // camera view cone
+  cx.fillStyle='rgba(37,99,235,.08)';cx.beginPath();cx.moveTo(W/2,H-80);cx.lineTo(W/2-120,0);cx.lineTo(W/2+120,0);cx.fill();
+  // radar arcs
+  if(S.F===30){
+    var ph=(tm*1.5)%1;
+    cx.strokeStyle='rgba(16,185,129,'+(1-ph)+')';cx.lineWidth=3;
+    cx.beginPath();cx.arc(W/2,H-80,40+ph*180,-Math.PI*0.8,-Math.PI*0.2);cx.stroke();
+    cx.fillStyle='#047857';cx.font='bold 13px sans-serif';cx.fillText('레이더 보완 중',W/2+40,H-90);
+  }
+  // HUD
+  cx.fillStyle='#111827';cx.font='bold 14px sans-serif';
+  cx.fillText(S.F+'fps · '+S.V+'km/h',10,22);
+  requestAnimationFrame(frame);
+}
+render();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
